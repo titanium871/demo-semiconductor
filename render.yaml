@@ -1,0 +1,37 @@
+# Render Blueprint: one-click deploy for the NovaSilicon FA Assistant demo.
+# Connect this repo at https://render.com -> New -> Blueprint -> pick this repo.
+# Render reads this file and provisions the Static Site below.
+#
+# Docs: https://render.com/docs/blueprint-spec
+
+services:
+  - type: web
+    runtime: static
+    name: novasilicon-fa-demo
+    # The whole app is a single index.html. Nothing to build.
+    buildCommand: ""
+    # Serve the repo root; Render serves index.html by default.
+    staticPublishPath: .
+
+    # Friendly headers: security + caching.
+    headers:
+      - path: /*
+        name: X-Frame-Options
+        value: SAMEORIGIN
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin
+      # The HTML changes between versions; don't cache it long.
+      - path: /index.html
+        name: Cache-Control
+        value: "public, max-age=60, must-revalidate"
+
+    # SPA-style routing isn't needed for this single-page app, but if you ever
+    # add deep links, this catches them and rewrites to index.html.
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
