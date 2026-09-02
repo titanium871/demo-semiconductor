@@ -1,33 +1,31 @@
-# NovaSilicon FA Assistant Demo
+# ADI Fab Assistant Demo
 
-A single-page demo that shows how a fabless semiconductor company can put one shared knowledge base behind role-tuned assistants spanning the full silicon lifecycle. Built on Vectara for grounded retrieval against a multi-source corpus (JIRA tickets, customer RMAs, engineering logs, design manuals, ATE test logs, wafer probe data, FA lab reports, errata bulletins, qualification reports).
+A single-page demo of a Vectara-backed assistant for fab process engineers. One shared corpus (`analog_devices`) sits behind four role-tuned personas; each role writes a different set of metadata filters into its agent session, so the same agent retrieves different evidence depending on who is asking.
 
-The fictional product line under investigation is the NovaSilicon VXC2100 / VXC1800.
+The corpus covers three planted scenarios: a chamber temperature drift on an Applied Materials etch tool (S1), a lot with high sheet resistance on a Tokyo Electron diffusion furnace (S2), and a Lam Research roughing pump trending toward failure (S3). 28 documents across five source types (FDC alerts, SPC/readings tables, tribal knowledge, qual deviations, vendor procedures), plus three MCP tools for live numbers (datalog, measurement trend, spec compliance by lot).
 
 ## What it shows
 
-The page is organized around the four phases of a silicon lifecycle, exposed as a top phase bar:
+The page is organized around a four-phase fab operations bar (Monitor, Investigate, Disposition, Maintain). Investigate is the live phase; the other three are placeholders.
 
-1. Pre-Silicon (Design & DFT): placeholder, coming soon.
-2. Test & Bring-up (Post-Silicon Debug): placeholder, coming soon.
-3. Production (Ramp & Yield): live dashboard with a four-persona sidebar (Wei Zhang / Yield Engineer, Rachel Torres / SPC Engineer, David Kim / Test Operations, Sarah Chen / Supply Chain). Picking a persona biases retrieval toward that role's data (yield reports, lot travelers, SPC control records, equipment qual records, process change notices, incoming quality reports, ATE/wafer data, JIRA).
-4. Post-Production (Failure Analysis): the primary active phase, with a left-hand persona picker, a Vectara-backed chat, and additional tabs for Inventory, Reports, Glossary, and Setup.
+The Investigate phase has a left-hand role picker, a chat backed by the `adi_manufacturing_assistant` agent, and two more tabs: Inventory (a live listing of the corpus with stat cards by source type, module, vendor, scenario and lot) and Glossary (fab terms used in the corpus).
 
-The Post-Production phase ships with five role-tuned personas. Each runs against the same Vectara corpus but applies a different metadata filter and agent, so answers are scoped to what that role should see:
+The four roles:
 
-1. Dr. Rachel Mendez (Senior Failure Analysis Engineer): full access; SEM/FIB/EMMI investigations, root-cause analysis across all sources.
-2. James Chen (HW Design Engineer, PCIe/DDR): design manuals, engineering logs, JIRA, errata; RTL, timing, and architecture questions.
-3. Lisa Park (ATE/Product Test Engineer): ATE logs, wafer probe data, JIRA, errata; yield, parametric shifts, test coverage.
-4. Marcus Washington (Field Applications Engineer): customer RMA reports, errata, JIRA; customer issues, workarounds, field deployments.
-5. Samira Patel (VP of AI & Advanced Analytics): executive briefing mode; translates technical findings into PPM, yield, and revenue impact.
+1. Priya Raman, Process Engineer: full access to every source and the numeric tools.
+2. Tom Alvarez, Equipment Engineer: alerts, readings and vendor procedures. No tribal notes, no QD tickets.
+3. Mei-Lin Wu, Quality Engineer: alerts, readings and every qual-deviation ticket. No vendor procedures, no tribal notes.
+4. Derek Holt, Shift Lead: FDC alert narratives and tribal notes only. No readings tables, vendor procedures or QD tickets.
 
-A debug panel in the bottom corner shows every Vectara request and response in real time, which is useful when demoing how persona filters and agent selection affect retrieval and grounding.
+Every answer is a structured investigation (summary, timeline, evidence, root cause, recommended fix, precedents considered). Each claim carries numbered citation chips; clicking one opens the cited document from the corpus in a preview pane, scrolled to the retrieved section. Citations to the numeric tools open that tool call's full input and output in the investigation trace instead.
+
+An API debug panel in the bottom corner shows every Vectara request and response in real time.
 
 ## Files
 
 | File          | Purpose                                                |
 |---------------|--------------------------------------------------------|
-| `index.html`  | The full demo (single-page app, no build step).        |
+| `index.html`  | The full demo (single-page app, no build step, no external dependencies). |
 | `render.yaml` | Render Blueprint: one-click static-site deploy.        |
 | `README.md`   | This file.                                             |
 
@@ -45,31 +43,37 @@ python3 -m http.server 8080
 The repo includes `render.yaml`, so:
 
 1. Push the repo to GitHub.
-2. Go to [Render -> New -> Blueprint](https://dashboard.render.com/select-repo?type=blueprint).
-3. Pick this repo. Render reads `render.yaml` and provisions a static site.
-4. Once the deploy finishes, Render gives you a public URL (something like `https://novasilicon-fa-demo.onrender.com`).
+2. Go to Render, New, Blueprint, and pick this repo. Render reads `render.yaml` and provisions a static site.
+3. Once the deploy finishes, Render gives you a public URL.
 
 No build step runs; Render just serves the files in the repo root.
 
 ## Configuration
 
-Vectara settings are defined near the top of the application script in `index.html`:
+Defaults are defined near the top of the application script in `index.html`:
 
 ```js
-const VECTARA_BASE_URL = 'https://api.vectara.io/v2';
-const AGENT_KEYS = {
-    fast:          'semiconductor-fa-agent-fast',
-    comprehensive: 'semiconductor-fa-agent',
-    executive:     'semiconductor-fa-executive'
+const DEFAULTS = {
+    apiKey: '...',                          // demo key for the analog_devices corpus
+    agentKey: 'adi_manufacturing_assistant',
+    corpusKey: 'analog_devices'
 };
-const CORPUS_KEY = 'semiconductor-fa-demo';
-// API_KEY is read from localStorage, falling back to a baked-in demo key.
 ```
 
-The three agents are created or updated from the in-app Setup tab (Post-Production phase):
+All three can be overridden at runtime from the Settings dialog (gear icon, top right); overrides persist in this browser's `localStorage` under `adi_api_key`, `adi_agent_key` and `adi_corpus_key`.
 
-1. `semiconductor-fa-agent-fast`: quick-answer FA agent (concise root-cause analysis).
-2. `semiconductor-fa-agent`: comprehensive FA agent (thorough, cross-referenced analysis).
-3. `semiconductor-fa-executive`: executive-insights agent (business-impact framing for the VP persona).
+## How the role filters reach the agent
 
-All three point at the same `semiconductor-fa-demo` corpus. To target a different corpus or key, either edit those constants and redeploy (Render auto-deploys on push to the connected branch), or open the in-app Settings dialog and override the API key and corpus key at runtime; the API key is then persisted in `localStorage`.
+Each of the agent's four `corpora_search` tools reads its metadata filter from the session rather than from a fixed string:
+
+```json
+"metadata_filter": { "$ref": "session.metadata.filter_vendor" }
+```
+
+with one key per tool: `filter_alerts`, `filter_vendor`, `filter_tribal`, `filter_qual`. When a role is selected, the app creates a session whose metadata carries that role's four filters. A source the role must not see gets a filter that matches nothing (`doc.source_type = '__blocked__'`), so the tool still runs but returns no results.
+
+Because the agent now depends on those session keys, any other client of `adi_manufacturing_assistant` must set them too, or its search tools will have nothing to filter on.
+
+## Streaming and multi-turn
+
+Every turn sends `since: "start"`, so Vectara replays the whole session history before streaming the new turn's events. The app de-duplicates by each event's stable `id` (never by position: the replay omits some event types the live stream included, so positional counting drifts on turn two). The final `structured_output` event is rendered as the answer; `tool_input` and `tool_output` events drive the live investigation widget and populate the citation registry.

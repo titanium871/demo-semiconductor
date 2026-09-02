@@ -1,4 +1,4 @@
-# Render Blueprint: one-click deploy for the NovaSilicon FA Assistant demo.
+# Render Blueprint: one-click deploy for the ADI Fab Assistant demo.
 # Connect this repo at https://render.com -> New -> Blueprint -> pick this repo.
 # Render reads this file and provisions the Static Site below.
 #
@@ -7,7 +7,7 @@
 services:
   - type: web
     runtime: static
-    name: novasilicon-fa-demo
+    name: adi-fab-assistant-demo
     # The whole app is a single index.html. Nothing to build.
     buildCommand: ""
     # Serve the repo root; Render serves index.html by default.
